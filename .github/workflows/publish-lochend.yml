@@ -1,0 +1,26 @@
+name: Publish Lochend APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the built APK
+        run: |
+          curl -fL --retry 3 -o lochend-avenue.apk "https://tmpfiles.org/dl/1797168337.519a33d841af6913/wxAsSuoaaVk8/lochend-avenue.apk"
+          ls -l lochend-avenue.apk
+          md5sum lochend-avenue.apk
+      - name: Publish it as a release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lochend-v3
+          name: Lochend Avenue 1.2.0
+          body: Lochend Avenue, Leith. Real buildings, roofs, hedges, cars.
+          files: lochend-avenue.apk
