@@ -149,8 +149,8 @@ for(const w of Wl){const p=w[1].map(P); if(p.length<2)continue;
   scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
 }
 const ave=R.find(r=>r[2]==='Lochend Avenue');
-const camPos=new THREE.Vector3(0,1.85,0); let yaw=0,pitch=-0.03;
-if(ave){const p=ave[1].map(P),a=p[1],b=p[3];camPos.set(a[0],1.85,a[1]);yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);}
+const camPos=new THREE.Vector3(0,1.85,0); let yaw=0,pitch=-0.05;
+if(ave){const p=ave[1].map(P),i=Math.min(8,p.length-3),a=p[i],b=p[i+2];camPos.set(a[0],1.75,a[1]);yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);}
 function apply(){camera.position.copy(camPos);
   const d=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   camera.lookAt(camPos.clone().add(d)); sky.position.copy(camPos);}
