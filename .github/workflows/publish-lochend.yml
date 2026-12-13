@@ -16,26 +16,30 @@ jobs:
       REPO: mackar83-sudo/drive-forever-tests
       WANT: 39b2ad260af9d68bf0a9572e90937887
     steps:
-      - name: Fetch the APK
+      - name: Fetch the APK and report
         run: |
-          set -x
+          set +e
+          exec > diag.txt 2>&1
+          echo "whoami $(id -un) pwd $(pwd)"
           UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
-          tryget() {
-            curl -fL -A "$UA" --retry 3 --max-time 120 -o "$2" "$1" && ls -l "$2" && head -c 4 "$2" | xxd | head -1
-          }
-          tryget "https://tmpfiles.org/dl/1797168337.519a33d841af6913/wxAsSuoaaVk8/lochend-avenue.apk" direct.apk || true
-          if [ ! -s direct.apk ] || [ "$(stat -c%s direct.apk)" -lt 100000 ]; then
-            tryget "https://tmpfiles.org/dl/1797168083.528665dec82709ad/wuAfSao55rEm/lochend-v3.zip" build.zip || true
-            unzip -o build.zip lochend-avenue.apk && rm -f direct.apk && mv lochend-avenue.apk direct.apk
-          fi
-          ls -l direct.apk
-          md5sum direct.apk
-          GOT=$(md5sum direct.apk | cut -d' ' -f1)
-          test "$GOT" = "$WANT"
-          mv direct.apk lochend-avenue.apk
-      - name: Replace the release asset
+          echo "== direct"
+          curl -fL -A "$UA" --retry 3 --max-time 120 -o direct.apk "https://tmpfiles.org/dl/1797168337.519a33d841af6913/wxAsSuoaaVk8/lochend-avenue.apk"
+          echo "curl exit $?"
+          ls -l direct.apk 2>/dev/null
+          echo "== zip"
+          curl -fL -A "$UA" --retry 3 --max-time 120 -o build.zip "https://tmpfiles.org/dl/1797168083.528665dec82709ad/wuAfSao55rEm/lochend-v3.zip"
+          echo "curl exit $?"
+          ls -l build.zip 2>/dev/null
+          unzip -o build.zip lochend-avenue.apk
+          echo "unzip exit $?"
+          ls -l lochend-avenue.apk direct.apk 2>/dev/null
+          md5sum lochend-avenue.apk direct.apk 2>/dev/null
+          SZ=$(stat -c%s lochend-avenue.apk 2>/dev/null || echo 0)
+          echo "size $SZ"
+          GH=$(md5sum lochend-avenue.apk 2>/dev/null | cut -d' ' -f1)
+          if [ "$GH" = "$WANT" ]; then echo "MATCH, uploading"; gh release upload lochend-v3 lochend-avenue.apk --repo "$REPO" --clobber; echo "upload exit $?"; else echo "NO MATCH ($GH)"; fi
+      - name: Publish the report
+        if: always()
         run: |
-          gh release view lochend-v3 --repo "$REPO" >/dev/null 2>&1 || gh release create lochend-v3 --repo "$REPO" --title "Lochend Avenue 1.2.0" --notes "Lochend Avenue, Leith. Real buildings, roofs, hedges, cars."
-          gh release delete-asset lochend-v3 lochend-avenue.apk --repo "$REPO" -y || true
-          gh release upload lochend-v3 lochend-avenue.apk --repo "$REPO" --clobber
-          gh release view lochend-v3 --repo "$REPO" --json assets
+          gh release view lochend-v3 --repo "$REPO" >/dev/null 2>&1 || gh release create lochend-v3 --repo "$REPO" --title "Lochend Avenue 1.2.0" --notes "Lochend Avenue, Leith."
+          gh release upload lochend-v3 diag.txt --repo "$REPO" --clobber
