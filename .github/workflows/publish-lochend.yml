@@ -21,26 +21,28 @@ jobs:
           set +e
           exec > diag.txt 2>&1
           UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
-          grab() {
-            PAGE=$(curl -sL -A "$UA" -c jar.txt -b jar.txt --max-time 60 "$1")
-            LINK=$(printf '%s' "$PAGE" | grep -oE 'https://tmpfiles.org/dl/[^"]+' | head -1)
-            echo "link: $LINK"
-            [ -n "$LINK" ] || return 1
-            curl -fL -A "$UA" -c jar.txt -b jar.txt -e "$1" --retry 3 --max-time 180 -o apk.part "$LINK"
-            ls -l apk.part
-            rm -f apk.part
-          }
-          echo "== page $1"
-          grab "https://tmpfiles.org/wxAsSuoaaVk8/lochend-avenue.apk"
-          echo "grab exit $?"
           PAGE=$(curl -sL -A "$UA" -c jar.txt -b jar.txt --max-time 60 "https://tmpfiles.org/wxAsSuoaaVk8/lochend-avenue.apk")
           LINK=$(printf '%s' "$PAGE" | grep -oE 'https://tmpfiles.org/dl/[^"]+' | head -1)
+          echo "link: $LINK"
           curl -fL -A "$UA" -c jar.txt -b jar.txt -e "https://tmpfiles.org/wxAsSuoaaVk8/lochend-avenue.apk" --retry 3 --max-time 180 -o lochend-avenue.apk "$LINK"
-          echo "final curl exit $?"
-          ls -l lochend-avenue.apk 2>/dev/null
-          md5sum lochend-avenue.apk 2>/dev/null
+          echo "curl exit $?"
+          md5sum lochend-avenue.apk
           GH=$(md5sum lochend-avenue.apk 2>/dev/null | cut -d' ' -f1)
-          if [ "$GH" = "$WANT" ]; then echo "MATCH"; gh release upload lochend-v3 lochend-avenue.apk --repo "$REPO" --clobber; echo "upload exit $?"; else echo "NO MATCH ($GH)"; fi
+          if [ "$GH" = "$WANT" ]; then
+            echo MATCH
+            gh release view lochend-v3 --repo "$REPO" >/dev/null 2>&1 || gh release create lochend-v3 --repo "$REPO" --title "Lochend Avenue 1.2.0"
+            gh release upload lochend-v3 lochend-avenue.apk --repo "$REPO" --clobber
+            echo "release exit $?"
+            SHA=$(gh api "repos/$REPO/contents/lochend-avenue.apk" --jq .sha 2>/dev/null)
+            echo "existing sha: $SHA"
+            gh api --method PUT "repos/$REPO/contents/lochend-avenue.apk" \
+              -f message="Add Lochend Avenue APK for direct download" \
+              -f content="$(base64 -w0 lochend-avenue.apk)" \
+              ${SHA:+-f sha="$SHA"}
+            echo "commit exit $?"
+          else
+            echo "NO MATCH ($GH)"
+          fi
       - name: Publish the report
         if: always()
         run: |
