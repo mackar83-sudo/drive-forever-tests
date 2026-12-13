@@ -261,16 +261,19 @@ const car=new THREE.Group();
 })();
 scene.add(car);
 
-const rig={ yaw:0, pitch:0.16, dist:9.5, height:3.1 };
+const rig={ yaw:0, pitch:0.16, dist:11, height:3.6 };
 let driving=false, speed=0;
 const startZ=-30;
 car.position.set(0,0,startZ);
 
+let camFirst=true;
 function updateCamera(){
   const cy=car.position;
   const yaw=rig.yaw;
   const camPos=new THREE.Vector3(cy.x+Math.sin(yaw)*rig.dist, rig.height+rig.pitch*2.2, cy.z-Math.cos(yaw)*rig.dist);
-  camera.position.lerp(camPos,0.12);
+  if(camFirst){ camera.position.copy(camPos); camFirst=false; }
+  else { camera.position.lerp(camPos,0.12); }
+  window.__dbg={cam:[camera.position.x,camera.position.y,camera.position.z],car:[car.position.x,car.position.z]};
   const look=new THREE.Vector3(cy.x+Math.sin(yaw)*6, 1.1+rig.pitch*3, cy.z+Math.cos(yaw)*6);
   camera.lookAt(look);
 }
