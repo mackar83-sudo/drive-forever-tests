@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Lochend Avenue, Leith - Drive Forever test</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#cfd9dc;font-family:system-ui,sans-serif}canvas{display:block}
+#hint{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:14px;color:#20262b;opacity:.75;pointer-events:none}
+#lbl{position:fixed;left:10px;bottom:10px;font-size:13px;color:#20262b;background:rgba(255,255,255,.65);padding:4px 8px;border-radius:6px}
+</style></head><body>
+<div id="hint">loading real map data of Lochend Avenue…</div>
+<div id="lbl">Lochend Avenue, Leith &middot; OpenStreetMap buildings</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const BBOX='-3.1620,55.9605,-3.1505,55.9660', LAT0=55.9631, LON0=-3.1564;
+const KY=111320, KX=111320*Math.cos(LAT0*Math.PI/180);
+const hint=document.getElementById('hint');
+let xml;
+try{ const r=await fetch('https://api.openstreetmap.org/api/0.6/map?bbox='+BBOX); xml=await r.text(); }
+catch(e){ hint.textContent='Could not load the map data. Check the internet and reload.'; throw e; }
+const doc=new DOMParser().parseFromString(xml,'application/xml');
+const nodes=new Map();
+for(const n of doc.getElementsByTagName('node')) nodes.set(n.getAttribute('id'),[+n.getAttribute('lat'),+n.getAttribute('lon')]);
+const P=([e,n])=>[e,-n];
+const proj=(lat,lon)=>[(lon-LON0)*KX,(lat-LAT0)*KY];
+const HW={residential:7,tertiary:10,unclassified:6,service:4.5,footway:2,path:1.5,cycleway:2.5,steps:1.6,living_street:6,primary:11,secondary:9,pedestrian:5};
+const B=[],R=[],A=[],Wl=[];
+const areas={grass:1,village_green:1,garden:1,allotments:1,park:1,playground:1,pitch:1,wood:1,scrub:1,bare_rock:1,water:1,retail:1,residential:1,flowerbed:1};
+for(const w of doc.getElementsByTagName('way')){
+  const t={}; for(const c of w.getElementsByTagName('tag')) t[c.getAttribute('k')]=c.getAttribute('v');
+  const g=[]; for(const nd of w.getElementsByTagName('nd')){ const p=nodes.get(nd.getAttribute('ref')); if(p) g.push(proj(p[0],p[1])); }
+  if(g.length<2) continue;
+  if(t.building&&g.length>=3){
+    let h=parseFloat(t.height);
+    if(isNaN(h)&&t['building:levels']) h=parseFloat(t['building:levels'])*3.1;
+    if(isNaN(h)) h={garage:2.8,garages:2.8,shed:2.6,hut:2.5,house:7.5,apartments:11,church:12,school:9,retail:6,commercial:9}[t.building]||9;
+    B.push([h,g]);
+  } else if(t.highway&&HW[t.highway]) R.push([HW[t.highway],g,t.name||'']);
+  else if(t.barrier&&/wall|fence|hedge/.test(t.barrier)) Wl.push([t.barrier,g]);
+  else { const k=(t.leisure&&areas[t.leisure]&&t.leisure)||(t.landuse&&areas[t.landuse]&&t.landuse)||(t.natural&&areas[t.natural]&&t.natural); if(k&&g.length>=3) A.push([k,g]); }
+}
+const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0xd3dcdd,90,620);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.2,2000);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace; document.body.appendChild(renderer.domElement);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,
+  uniforms:{top:{value:new THREE.Color(0x7fa3bf)},bot:{value:new THREE.Color(0xe2e7e3)}},
+  vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform vec3 top;uniform vec3 bot;varying float h;void main(){float t=clamp(h*1.5+0.12,0.0,1.0);gl_FragColor=vec4(mix(bot,top,t),1.0);}'}));
+scene.add(sky);
+scene.add(new THREE.HemisphereLight(0xe9f1f5,0x6b6a5e,1.15));
+const sun=new THREE.DirectionalLight(0xfff2dd,1.5); sun.position.set(-70,95,55); scene.add(sun);
+function cvs(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function texRoad(){const c=cvs(256,256),x=c.getContext('2d');x.fillStyle='#4a4b4c';x.fillRect(0,0,256,256);
+  for(let i=0;i<9000;i++){const g=90+Math.random()*55|0;x.fillStyle='rgba('+g+','+g+','+(g+2)+','+(0.25+Math.random()*0.35)+')';x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2,1+Math.random()*2);}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+function texFac(){const S=256,c=cvs(S,S),x=c.getContext('2d');x.fillStyle='#e9e6e1';x.fillRect(0,0,S,S);
+  for(let i=0;i<3000;i++){const g=205+Math.random()*40|0;x.fillStyle='rgba('+g+','+(g-2)+','+(g-6)+',0.3)';x.fillRect(Math.random()*S,Math.random()*S,2+Math.random()*3,1+Math.random()*2);}
+  x.strokeStyle='rgba(150,144,134,0.35)';x.lineWidth=1.5;for(let y=0;y<S;y+=32){x.beginPath();x.moveTo(0,y);x.lineTo(S,y);x.stroke();}
+  const wx=S*0.3,wy=S*0.16,ww=S*0.4,wh=S*0.6;
+  x.fillStyle='#3a444e';x.fillRect(wx,wy,ww,wh);
+  const gr=x.createLinearGradient(wx,wy,wx+ww,wy+wh);gr.addColorStop(0,'rgba(190,215,230,0.55)');gr.addColorStop(1,'rgba(60,74,88,0.1)');
+  x.fillStyle=gr;x.fillRect(wx,wy,ww,wh);
+  x.strokeStyle='#f2f0ea';x.lineWidth=3;x.strokeRect(wx,wy,ww,wh);
+  x.beginPath();x.moveTo(wx+ww/2,wy);x.lineTo(wx+ww/2,wy+wh);x.stroke();
+  x.beginPath();x.moveTo(wx,wy+wh*0.52);x.lineTo(wx+ww,wy+wh*0.52);x.stroke();
+  x.fillStyle='#cfc9bf';x.fillRect(wx-6,wy+wh,ww+12,7);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;}
+function texPave(){const S=256,c=cvs(S,S),x=c.getContext('2d');x.fillStyle='#b7b5b0';x.fillRect(0,0,S,S);
+  for(let i=0;i<2500;i++){const g=165+Math.random()*40|0;x.fillStyle='rgba('+g+','+g+','+(g-3)+',0.4)';x.fillRect(Math.random()*S,Math.random()*S,2,2);}
+  x.strokeStyle='rgba(140,138,133,0.55)';x.lineWidth=2;
+  for(let i=0;i<=S;i+=64){x.beginPath();x.moveTo(i,0);x.lineTo(i,S);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(S,i);x.stroke();}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+function norms(p){const s=[];for(let i=0;i<p.length-1;i++){const dx=p[i+1][0]-p[i][0],dz=p[i+1][1]-p[i][1],L=Math.hypot(dx,dz)||1;s.push([-dz/L,dx/L]);}
+  const o=[];for(let i=0;i<p.length;i++){let nx=0,nz=0;if(i>0){nx+=s[i-1][0];nz+=s[i-1][1];}if(i<p.length-1){nx+=s[i][0];nz+=s[i][1];}const L=Math.hypot(nx,nz)||1;o.push([nx/L,nz/L]);}return o;}
+function ribbon(p,w,y,tile){const nr=norms(p),pos=[],uv=[],ix=[];let d=0;
+  for(let i=0;i<p.length;i++){const [x,z]=p[i],[nx,nz]=nr[i];pos.push(x+nx*w/2,y,z+nz*w/2,x-nx*w/2,y,z-nz*w/2);
+    if(i>0)d+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);uv.push(0,d/tile,1,d/tile);
+    if(i>0){const a=2*(i-1);ix.push(a,a+1,a+2,a+1,a+3,a+2);}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;}
+function kerb(p,off,h){const nr=norms(p),pos=[],ix=[],uv=[];let d=0;
+  for(let i=0;i<p.length;i++){const x=p[i][0]+nr[i][0]*off,z=p[i][1]+nr[i][1]*off;pos.push(x,0,z,x,h,z);
+    if(i>0)d+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);uv.push(d/2,0,d/2,1);
+    if(i>0){const a=2*(i-1);ix.push(a,a+2,a+1,a+1,a+2,a+3);}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;}
+function flat(p,y){const v=p.map(q=>new THREE.Vector2(q[0],q[1])),pos=[];
+  for(const t of THREE.ShapeUtils.triangulateShape(v,[]))for(const i of t)pos.push(v[i].x,y,v[i].y);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),new THREE.MeshLambertMaterial({color:0x9aa48e}));
+ground.rotation.x=-Math.PI/2;ground.position.y=-0.02;scene.add(ground);
+const AC={grass:0x8ba268,village_green:0x8ba268,garden:0x93a973,allotments:0x8a9b6a,park:0x8ca36c,playground:0xa8a08c,
+  pitch:0x7d9a5e,wood:0x6b8455,scrub:0x87996a,bare_rock:0xa8a49a,water:0x6e8fa2,retail:0xb9b6b0,residential:0xa9aca2,flowerbed:0x9a8f6d};
+for(const a of A){const c=AC[a[0]]||0x9aa48e;scene.add(new THREE.Mesh(flat(a[1].map(P),0.01),new THREE.MeshLambertMaterial({color:c})));}
+const tRoad=texRoad(),tFac=texFac(),tPave=texPave();
+const roadMat=new THREE.MeshLambertMaterial({map:tRoad,color:0x9fa0a0,side:THREE.DoubleSide});
+const paveMat=new THREE.MeshLambertMaterial({map:tPave,color:0xa9a7a2,side:THREE.DoubleSide});
+const kerbMat=new THREE.MeshLambertMaterial({color:0xc2bfb8,side:THREE.DoubleSide});
+const lineMat=new THREE.MeshLambertMaterial({color:0xe8e6de});
+for(const r of R){
+  const w=r[0],p=r[1].map(P); if(p.length<2)continue;
+  if(w>=4.5){
+    scene.add(new THREE.Mesh(ribbon(p,w,0.02,6),roadMat));
+    for(const s of [1,-1]){
+      const nr=norms(p),off=s*(w/2+0.6),sh=p.map((q,i)=>[q[0]+nr[i][0]*off,q[1]+nr[i][1]*off]);
+      scene.add(new THREE.Mesh(ribbon(sh,2.2,0.13,2),paveMat));
+      scene.add(new THREE.Mesh(kerb(sh,-s*1.1,0.14),kerbMat));
+    }
+    if(w>=6.5) for(let i=0;i<p.length-1;i++){
+      const a=p[i],b=p[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<0.5)continue;
+      const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
+      for(let t=0;t<L;t+=7){const s1=Math.min(t+2.6,L);
+        scene.add(new THREE.Mesh(ribbon([[a[0]+ux*t,a[1]+uz*t],[a[0]+ux*s1,a[1]+uz*s1]],0.14,0.035,4),lineMat));}
+    }
+  } else scene.add(new THREE.Mesh(ribbon(p,Math.max(w,1.6),0.12,2),paveMat));
+}
+for(const w of Wl){const p=w[1].map(P); if(p.length<2)continue;
+  const c=w[0]==='hedge'?0x5f7448:w[0]==='fence'?0x7d7a72:0x9d9184;
+  scene.add(new THREE.Mesh(kerb(p,0,w[0]==='hedge'?1.5:1.1),new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide})));}
+{
+  const COL=[0xc0b096,0xb2a084,0xcac3b6,0xa9927a,0xd0c9bb,0xb5a793,0xc6b8a1,0xbfae95];
+  const pos=[],uv=[],col=[],rpos=[],rcol=[];
+  B.forEach((b,bi)=>{
+    const h=b[0],ring=b[1].map(P),n=ring.length; if(n<3)return;
+    const c=new THREE.Color(COL[Math.abs(bi*7+n)%COL.length]);
+    const rc=new THREE.Color(0x6d6a64).multiplyScalar(0.9+0.2*Math.random());
+    let cum=0;
+    for(let i=0;i<n;i++){
+      const a=ring[i],d=ring[(i+1)%n],dx=d[0]-a[0],dz=d[1]-a[1],L=Math.hypot(dx,dz); if(L<0.2)continue;
+      const u0=cum/4,u1=(cum+L)/4,v1=h/3.1;
+      pos.push(a[0],0,a[1],d[0],0,d[1],d[0],h,d[1],a[0],0,a[1],d[0],h,d[1],a[0],h,a[1]);
+      uv.push(u0,0,u1,0,u1,v1,u0,0,u1,v1,u0,v1);
+      for(let k=0;k<6;k++)col.push(c.r,c.g,c.b);
+      cum+=L;
+    }
+    const v=ring.map(q=>new THREE.Vector2(q[0],q[1]));
+    for(const t of THREE.ShapeUtils.triangulateShape(v,[]))for(const i of t){rpos.push(v[i].x,h+0.05,v[i].y);rcol.push(rc.r,rc.g,rc.b);}
+  });
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tFac,vertexColors:true,side:THREE.DoubleSide})));
+  const rg=new THREE.BufferGeometry();
+  rg.setAttribute('position',new THREE.Float32BufferAttribute(rpos,3));
+  rg.setAttribute('color',new THREE.Float32BufferAttribute(rcol,3));
+  rg.computeVertexNormals();
+  scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
+}
+const ave=R.find(r=>r[2]==='Lochend Avenue');
+const camPos=new THREE.Vector3(0,1.85,0); let yaw=0,pitch=-0.03;
+if(ave){const p=ave[1].map(P),a=p[1],b=p[3];camPos.set(a[0],1.85,a[1]);yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);}
+function apply(){camera.position.copy(camPos);
+  const d=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+  camera.lookAt(camPos.clone().add(d)); sky.position.copy(camPos);}
+apply();
+let down=false,lx=0,ly=0;
+const st=e=>{down=true;const p=e.touches?e.touches[0]:e;lx=p.clientX;ly=p.clientY;};
+const mv=e=>{if(!down)return;const p=e.touches?e.touches[0]:e;
+  yaw-=(p.clientX-lx)*0.004; pitch=Math.max(-0.6,Math.min(0.5,pitch-(p.clientY-ly)*0.003));
+  lx=p.clientX;ly=p.clientY;apply();if(e.cancelable)e.preventDefault();};
+const en=()=>{down=false;};
+renderer.domElement.addEventListener('mousedown',st);
+addEventListener('mousemove',mv); addEventListener('mouseup',en);
+renderer.domElement.addEventListener('touchstart',st,{passive:true});
+addEventListener('touchmove',mv,{passive:false}); addEventListener('touchend',en);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+hint.textContent='drag to look around  ·  '+B.length+' real buildings';
+(function loop(){requestAnimationFrame(loop);renderer.render(scene,camera);})();
+</script></body></html>
