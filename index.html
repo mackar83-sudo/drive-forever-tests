@@ -78,8 +78,8 @@ const camera=new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 900);
   scene.add(m);
 })();
 
-scene.add(new THREE.HemisphereLight(0xdfe8ec, 0x4a4f3c, 1.15));
-const sun=new THREE.DirectionalLight(0xfff3e0, 1.5);
+scene.add(new THREE.HemisphereLight(0xe7eef2, 0x53492f, 1.35));
+const sun=new THREE.DirectionalLight(0xfff1d8, 1.9);
 sun.position.set(-28,42,-16); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 const sc=sun.shadow.camera; sc.left=-38; sc.right=38; sc.top=38; sc.bottom=-38; sc.near=1; sc.far=140;
@@ -200,7 +200,7 @@ kerb(1); kerb(-1);
 const WATER_Z=42;
 const waterUniforms={uTime:{value:0}};
 (function water(){
-  const geo=new THREE.PlaneGeometry(600,420,200,140);
+  const geo=new THREE.PlaneGeometry(1600,900,220,160);
   const mat=new THREE.ShaderMaterial({
     uniforms:waterUniforms,
     vertexShader:[
@@ -231,10 +231,10 @@ const waterUniforms={uTime:{value:0}};
     side:THREE.DoubleSide
   });
   const w=new THREE.Mesh(geo,mat);
-  w.rotation.x=-Math.PI/2; w.position.set(0,0.03,WATER_Z+210); scene.add(w);
+  w.rotation.x=-Math.PI/2; w.position.set(0,0.03,WATER_Z+445); scene.add(w);
 
   const stoneTex=tex(noiseCanvas(256,'#7e7a6d',9000,0.5),8,1);
-  const seaWall=new THREE.Mesh(new THREE.BoxGeometry(120,1.1,1.2),
+  const seaWall=new THREE.Mesh(new THREE.BoxGeometry(160,1.1,1.2),
     new THREE.MeshStandardMaterial({map:stoneTex,roughness:1,color:0xa9a496}));
   seaWall.position.set(30,0.55,WATER_Z-0.4); seaWall.castShadow=true; seaWall.receiveShadow=true; scene.add(seaWall);
 })();
