@@ -11,16 +11,22 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      WANT: 39b2ad260af9d68bf0a9572e90937887
     steps:
-      - name: Download the built APK
+      - name: Fetch the build zip
         run: |
-          curl -fL --retry 3 -o lochend-avenue.apk "https://tmpfiles.org/dl/1797168337.519a33d841af6913/wxAsSuoaaVk8/lochend-avenue.apk"
+          set -eux
+          curl -fL --retry 4 --retry-delay 5 -A "Mozilla/5.0" -o build.zip "https://tmpfiles.org/dl/1797168083.528665dec82709ad/wuAfSao55rEm/lochend-v3.zip"
+          ls -l build.zip
+          unzip -o build.zip lochend-avenue.apk
           ls -l lochend-avenue.apk
-          md5sum lochend-avenue.apk
-      - name: Publish it as a release asset
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: lochend-v3
-          name: Lochend Avenue 1.2.0
-          body: Lochend Avenue, Leith. Real buildings, roofs, hedges, cars.
-          files: lochend-avenue.apk
+          GOT=$(md5sum lochend-avenue.apk | cut -d' ' -f1)
+          echo "md5 $GOT"
+          test "$GOT" = "$WANT"
+      - name: Replace the release asset
+        run: |
+          gh release view lochend-v3 >/dev/null 2>&1 || gh release create lochend-v3 --title "Lochend Avenue 1.2.0" --notes "Lochend Avenue, Leith. Real buildings, roofs, hedges, cars."
+          gh release delete-asset lochend-v3 lochend-avenue.apk -y || true
+          gh release upload lochend-v3 lochend-avenue.apk --clobber
