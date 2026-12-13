@@ -16,6 +16,7 @@ jobs:
       REPO: mackar83-sudo/drive-forever-tests
       WANT: 39b2ad260af9d68bf0a9572e90937887
     steps:
+      - uses: actions/checkout@v4
       - name: Fetch the APK and report
         run: |
           set +e
@@ -24,20 +25,21 @@ jobs:
           PAGE=$(curl -sL -A "$UA" -c jar.txt -b jar.txt --max-time 60 "https://tmpfiles.org/wxAsSuoaaVk8/lochend-avenue.apk")
           LINK=$(printf '%s' "$PAGE" | grep -oE 'https://tmpfiles.org/dl/[^"]+' | head -1)
           echo "link: $LINK"
-          curl -fL -A "$UA" -c jar.txt -b jar.txt -e "https://tmpfiles.org/wxAsSuoaaVk8/lochend-avenue.apk" --retry 3 --max-time 180 -o lochend-avenue.apk "$LINK"
+          curl -fL -A "$UA" -c jar.txt -b jar.txt -e "https://tmpfiles.org/wxAsSuoaaVk8/lochend-avenue.apk" --retry 3 --max-time 180 -o lochend-avenue.apk.build "$LINK"
           echo "curl exit $?"
-          md5sum lochend-avenue.apk
-          GH=$(md5sum lochend-avenue.apk 2>/dev/null | cut -d' ' -f1)
+          md5sum lochend-avenue.apk.build
+          GH=$(md5sum lochend-avenue.apk.build 2>/dev/null | cut -d' ' -f1)
           if [ "$GH" = "$WANT" ]; then
             echo MATCH
             gh release view lochend-v3 --repo "$REPO" >/dev/null 2>&1 || gh release create lochend-v3 --repo "$REPO" --title "Lochend Avenue 1.2.0"
-            gh release upload lochend-v3 lochend-avenue.apk --repo "$REPO" --clobber
-            echo "release exit $?"
-            SHA=$(gh api "repos/$REPO/contents/lochend-avenue.apk" --jq .sha 2>/dev/null)
-            echo "existing sha: $SHA"
-            jq -n --arg msg "Add Lochend Avenue APK for direct download" --arg content "$(base64 -w0 lochend-avenue.apk)" --arg sha "$SHA" '{message: $msg, content: $content} + (if $sha == "" then {} else {sha: $sha} end)' > payload.json
-            gh api --method PUT "repos/$REPO/contents/lochend-avenue.apk" --input payload.json --jq .commit.sha
-            echo "commit exit $?"
+            gh release upload lochend-v3 lochend-avenue.apk.build --repo "$REPO" --clobber
+            mv lochend-avenue.apk.build apk/lochend-avenue.apk 2>/dev/null || { mkdir -p apk && mv lochend-avenue.apk.build apk/lochend-avenue.apk; }
+            git config user.name mackar83-sudo
+            git config user.email mackar83@gmail.com
+            git add apk/lochend-avenue.apk
+            git commit -m "Add Lochend Avenue APK for direct download" || echo "nothing to commit"
+            git push
+            echo "push exit $?"
           else
             echo "NO MATCH ($GH)"
           fi
