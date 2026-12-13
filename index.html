@@ -82,8 +82,8 @@ scene.add(new THREE.HemisphereLight(0xdfe8ec, 0x4a4f3c, 1.15));
 const sun=new THREE.DirectionalLight(0xfff3e0, 1.5);
 sun.position.set(-28,42,-16); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
-const sc=sun.shadow.camera; sc.left=-45; sc.right=45; sc.top=45; sc.bottom=-45; sc.near=1; sc.far=160;
-sun.shadow.bias=-0.0007; scene.add(sun);
+const sc=sun.shadow.camera; sc.left=-38; sc.right=38; sc.top=38; sc.bottom=-38; sc.near=1; sc.far=140;
+sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.06; scene.add(sun);
 
 (function field(){
   const g=new THREE.Mesh(new THREE.PlaneGeometry(700,700),
@@ -142,8 +142,8 @@ kerb(1); kerb(-1);
 })();
 
 (function blades(){
-  const bladeGeo=new THREE.ConeGeometry(0.035,0.34,3,1,true);
-  bladeGeo.translate(0,0.17,0);
+  const bladeGeo=new THREE.ConeGeometry(0.03,0.24,3,1,true);
+  bladeGeo.translate(0,0.12,0);
   const mat=new THREE.MeshStandardMaterial({color:0x5d7c37,roughness:1,side:THREE.DoubleSide});
   const count=9000;
   const inst=new THREE.InstancedMesh(bladeGeo,mat,count);
@@ -231,7 +231,7 @@ const waterUniforms={uTime:{value:0}};
     side:THREE.DoubleSide
   });
   const w=new THREE.Mesh(geo,mat);
-  w.rotation.x=-Math.PI/2; w.position.set(0,0.03,WATER_Z+180); scene.add(w);
+  w.rotation.x=-Math.PI/2; w.position.set(0,0.03,WATER_Z+210); scene.add(w);
 
   const stoneTex=tex(noiseCanvas(256,'#7e7a6d',9000,0.5),8,1);
   const seaWall=new THREE.Mesh(new THREE.BoxGeometry(120,1.1,1.2),
@@ -261,7 +261,7 @@ const car=new THREE.Group();
 })();
 scene.add(car);
 
-const rig={ yaw:0, pitch:0.16, dist:7.4, height:2.5 };
+const rig={ yaw:0, pitch:0.16, dist:9.5, height:3.1 };
 let driving=false, speed=0;
 const startZ=-30;
 car.position.set(0,0,startZ);
