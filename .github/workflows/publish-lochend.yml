@@ -35,10 +35,8 @@ jobs:
             echo "release exit $?"
             SHA=$(gh api "repos/$REPO/contents/lochend-avenue.apk" --jq .sha 2>/dev/null)
             echo "existing sha: $SHA"
-            gh api --method PUT "repos/$REPO/contents/lochend-avenue.apk" \
-              -f message="Add Lochend Avenue APK for direct download" \
-              -f content="$(base64 -w0 lochend-avenue.apk)" \
-              ${SHA:+-f sha="$SHA"}
+            jq -n --arg msg "Add Lochend Avenue APK for direct download" --arg content "$(base64 -w0 lochend-avenue.apk)" --arg sha "$SHA" '{message: $msg, content: $content} + (if $sha == "" then {} else {sha: $sha} end)' > payload.json
+            gh api --method PUT "repos/$REPO/contents/lochend-avenue.apk" --input payload.json --jq .commit.sha
             echo "commit exit $?"
           else
             echo "NO MATCH ($GH)"
