@@ -13,20 +13,29 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: mackar83-sudo/drive-forever-tests
       WANT: 39b2ad260af9d68bf0a9572e90937887
     steps:
-      - name: Fetch the build zip
+      - name: Fetch the APK
         run: |
-          set -eux
-          curl -fL --retry 4 --retry-delay 5 -A "Mozilla/5.0" -o build.zip "https://tmpfiles.org/dl/1797168083.528665dec82709ad/wuAfSao55rEm/lochend-v3.zip"
-          ls -l build.zip
-          unzip -o build.zip lochend-avenue.apk
-          ls -l lochend-avenue.apk
-          GOT=$(md5sum lochend-avenue.apk | cut -d' ' -f1)
-          echo "md5 $GOT"
+          set -x
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          tryget() {
+            curl -fL -A "$UA" --retry 3 --max-time 120 -o "$2" "$1" && ls -l "$2" && head -c 4 "$2" | xxd | head -1
+          }
+          tryget "https://tmpfiles.org/dl/1797168337.519a33d841af6913/wxAsSuoaaVk8/lochend-avenue.apk" direct.apk || true
+          if [ ! -s direct.apk ] || [ "$(stat -c%s direct.apk)" -lt 100000 ]; then
+            tryget "https://tmpfiles.org/dl/1797168083.528665dec82709ad/wuAfSao55rEm/lochend-v3.zip" build.zip || true
+            unzip -o build.zip lochend-avenue.apk && rm -f direct.apk && mv lochend-avenue.apk direct.apk
+          fi
+          ls -l direct.apk
+          md5sum direct.apk
+          GOT=$(md5sum direct.apk | cut -d' ' -f1)
           test "$GOT" = "$WANT"
+          mv direct.apk lochend-avenue.apk
       - name: Replace the release asset
         run: |
-          gh release view lochend-v3 >/dev/null 2>&1 || gh release create lochend-v3 --title "Lochend Avenue 1.2.0" --notes "Lochend Avenue, Leith. Real buildings, roofs, hedges, cars."
-          gh release delete-asset lochend-v3 lochend-avenue.apk -y || true
-          gh release upload lochend-v3 lochend-avenue.apk --clobber
+          gh release view lochend-v3 --repo "$REPO" >/dev/null 2>&1 || gh release create lochend-v3 --repo "$REPO" --title "Lochend Avenue 1.2.0" --notes "Lochend Avenue, Leith. Real buildings, roofs, hedges, cars."
+          gh release delete-asset lochend-v3 lochend-avenue.apk --repo "$REPO" -y || true
+          gh release upload lochend-v3 lochend-avenue.apk --repo "$REPO" --clobber
+          gh release view lochend-v3 --repo "$REPO" --json assets
